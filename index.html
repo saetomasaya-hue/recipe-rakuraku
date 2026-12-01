@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>レシピらくらく</title>
+  <meta name="theme-color" content="#f2f2f7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="レシピらくらく">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- メイン画面 -->
+  <main id="view-main" class="view">
+    <header class="bar">
+      <h1>レシピらくらく</h1>
+      <button id="btn-new" class="bar-btn" type="button">新しいレシピ</button>
+    </header>
+
+    <section class="group">
+      <label class="pick">
+        <input id="photo" type="file" accept="image/*" hidden>
+        <span id="pick-label">📷 スクショを写真から選ぶ</span>
+      </label>
+      <div id="progress" class="progress" hidden>
+        <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+        <div id="progress-text" class="note">準備中…</div>
+      </div>
+      <p id="status" class="note">スクショを選ぶと、文字を読み取って材料・調味料に整理します。</p>
+    </section>
+
+    <h2 class="group-title">レシピ名</h2>
+    <section class="group">
+      <input id="title" class="field" type="text" placeholder="例：豚肉とピーマンの甘辛炒め">
+    </section>
+
+    <h2 class="group-title">材料</h2>
+    <section class="group">
+      <div id="list-ingredients"></div>
+      <button class="row-btn" type="button" data-add="ingredients">＋ 項目を追加</button>
+      <button class="row-btn" type="button" data-copy="ingredients">⧉ 材料をコピー</button>
+    </section>
+
+    <h2 class="group-title">調味料</h2>
+    <section class="group">
+      <div id="list-seasonings"></div>
+      <button class="row-btn" type="button" data-add="seasonings">＋ 項目を追加</button>
+      <button class="row-btn" type="button" data-copy="seasonings">⧉ 調味料をコピー</button>
+    </section>
+    <p class="footnote">名前や分量はタップして修正できます。✕で削除できます。</p>
+
+    <h2 class="group-title">まとめてコピー</h2>
+    <section class="group">
+      <button id="btn-copy-all" class="row-btn" type="button">⧉ レシピ名・材料・調味料をコピー</button>
+    </section>
+
+    <h2 class="group-title">保存</h2>
+    <section class="group">
+      <button id="btn-save" class="row-btn" type="button">🔖 このレシピを保存</button>
+      <button id="btn-show-saved" class="row-btn" type="button">保存したレシピを見る</button>
+    </section>
+
+    <section id="raw-section" class="group" hidden>
+      <details>
+        <summary>読み取った元の文章を確認</summary>
+        <pre id="raw-text" class="raw"></pre>
+      </details>
+    </section>
+
+    <p class="footnote">読み取りはこの端末の中で行われ、画像はどこにも送信されません（初回のみ読み取り用データを取得します）。保存したレシピもこの端末のブラウザ内にだけ残ります。</p>
+  </main>
+
+  <!-- 保存したレシピ一覧 -->
+  <main id="view-saved" class="view" hidden>
+    <header class="bar">
+      <button class="bar-btn back" type="button" data-back="main">‹ 戻る</button>
+      <h1>保存したレシピ</h1>
+      <span class="bar-btn"></span>
+    </header>
+    <section class="group" id="saved-list"></section>
+  </main>
+
+  <!-- 保存したレシピの中身 -->
+  <main id="view-detail" class="view" hidden>
+    <header class="bar">
+      <button class="bar-btn back" type="button" data-back="saved">‹ 一覧</button>
+      <h1 id="detail-title"></h1>
+      <span class="bar-btn"></span>
+    </header>
+    <h2 class="group-title">材料</h2>
+    <section class="group" id="detail-ingredients"></section>
+    <h2 class="group-title">調味料</h2>
+    <section class="group" id="detail-seasonings"></section>
+    <section class="group">
+      <button id="detail-copy" class="row-btn" type="button">⧉ レシピ名・材料・調味料をコピー</button>
+      <button id="detail-open" class="row-btn" type="button">✎ 編集画面で開く</button>
+      <button id="detail-delete" class="row-btn danger" type="button">このレシピを削除</button>
+    </section>
+    <p id="detail-status" class="footnote"></p>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="vendor/tesseract/tesseract.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
