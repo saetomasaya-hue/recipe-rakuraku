@@ -31,7 +31,7 @@
         <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
         <div id="progress-text" class="note">準備中…</div>
       </div>
-      <p id="status" class="note">スクショを選ぶと、文字を読み取って材料・調味料に整理します。</p>
+      <p id="status" class="note">スクショを選ぶと、文字を読み取って材料・調味料・作り方に整理します。</p>
     </section>
 
     <h2 class="group-title">レシピ名</h2>
@@ -52,11 +52,17 @@
       <button class="row-btn" type="button" data-add="seasonings">＋ 項目を追加</button>
       <button class="row-btn" type="button" data-copy="seasonings">⧉ 調味料をコピー</button>
     </section>
+    <h2 class="group-title">作り方</h2>
+    <section class="group">
+      <div id="list-steps"></div>
+      <button id="btn-add-step" class="row-btn" type="button">＋ 手順を追加</button>
+      <button id="btn-copy-steps" class="row-btn" type="button">⧉ 作り方をコピー</button>
+    </section>
     <p class="footnote">名前や分量はタップして修正できます。✕で削除できます。</p>
 
     <h2 class="group-title">まとめてコピー</h2>
     <section class="group">
-      <button id="btn-copy-all" class="row-btn" type="button">⧉ レシピ名・材料・調味料をコピー</button>
+      <button id="btn-copy-all" class="row-btn" type="button">⧉ レシピ全体をコピー</button>
     </section>
 
     <h2 class="group-title">保存</h2>
@@ -96,8 +102,10 @@
     <section class="group" id="detail-ingredients"></section>
     <h2 class="group-title">調味料</h2>
     <section class="group" id="detail-seasonings"></section>
+    <h2 class="group-title">作り方</h2>
+    <section class="group" id="detail-steps"></section>
     <section class="group">
-      <button id="detail-copy" class="row-btn" type="button">⧉ レシピ名・材料・調味料をコピー</button>
+      <button id="detail-copy" class="row-btn" type="button">⧉ レシピ全体をコピー</button>
       <button id="detail-open" class="row-btn" type="button">✎ 編集画面で開く</button>
       <button id="detail-delete" class="row-btn danger" type="button">このレシピを削除</button>
     </section>

@@ -171,3 +171,20 @@ details summary { padding: 12px 16px; cursor: pointer; color: var(--accent); }
   z-index: 20;
   max-width: 90vw;
 }
+.row.step { align-items: flex-start; }
+.row.step .num, .step-view .num { padding: 12px 0 0 16px; color: var(--sub); font-variant-numeric: tabular-nums; min-width: 2.2em; }
+.row.step textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 12px 8px 12px 4px;
+  resize: none;
+  outline: none;
+  overflow: hidden;
+}
+.step-view { justify-content: flex-start; }
+.step-view .num { padding: 0; }
+.step-view .k { flex: 1; min-width: 0; }

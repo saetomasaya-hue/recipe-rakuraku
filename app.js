@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "saved-recipes-v1";
-  const DEFAULT_STATUS = "スクショを選ぶと、文字を読み取って材料・調味料に整理します。";
+  const DEFAULT_STATUS = "スクショを選ぶと、文字を読み取って材料・調味料・作り方に整理します。";
   const $ = (id) => document.getElementById(id);
 
   const state = {
@@ -10,6 +10,7 @@
     autoTitle: "",
     ingredients: [],
     seasonings: [],
+    steps: [],
     editingId: null,
     busy: false,
     detailId: null,
@@ -103,8 +104,35 @@
     });
   }
 
+  // 作り方：1手順ずつ、複数行で直せる入力欄
+  function renderSteps() {
+    const box = $("list-steps");
+    box.innerHTML = "";
+    state.steps.forEach((text, i) => {
+      const el = document.createElement("div");
+      el.className = "row step";
+      el.innerHTML =
+        '<span class="num"></span>' +
+        '<textarea class="step-text" rows="2" placeholder="手順を入力"></textarea>' +
+        '<button class="del" type="button" aria-label="削除">✕</button>';
+      el.querySelector(".num").textContent = (i + 1) + ".";
+      const ta = el.querySelector("textarea");
+      ta.value = text;
+      const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+      ta.addEventListener("input", () => { state.steps[i] = ta.value; fit(); updateButtons(); });
+      el.querySelector(".del").addEventListener("click", () => {
+        state.steps.splice(i, 1);
+        renderSteps();
+        updateButtons();
+      });
+      box.appendChild(el);
+      requestAnimationFrame(fit);
+    });
+  }
+
   function hasContent() {
-    return state.title.trim() !== "" || state.ingredients.length > 0 || state.seasonings.length > 0;
+    return state.title.trim() !== "" || state.ingredients.length > 0 || state.seasonings.length > 0 ||
+      state.steps.length > 0;
   }
 
   function updateButtons() {
@@ -114,6 +142,7 @@
     $("btn-save").textContent = state.editingId ? "🔖 変更を上書き保存" : "🔖 このレシピを保存";
     document.querySelector('[data-copy="ingredients"]').disabled = state.ingredients.length === 0;
     document.querySelector('[data-copy="seasonings"]').disabled = state.seasonings.length === 0;
+    $("btn-copy-steps").disabled = state.steps.length === 0;
     $("btn-new").disabled = state.busy;
     $("pick-label").parentElement.classList.toggle("disabled", state.busy);
   }
@@ -122,6 +151,7 @@
     $("title").value = state.title;
     renderList("ingredients");
     renderList("seasonings");
+    renderSteps();
     updateButtons();
   }
 
@@ -200,9 +230,21 @@
 
   // Tesseractの単語を1行の文字列にする。日本語の文字の間に入る余計な空白は消し、
   // 「豚肉 …… 200g」のように大きく離れた所だけ全角スペースで区切る
+  // 写真や模様の部分から出てくる、自信の低い（ほぼ当てずっぽうの）文字は使わない
+  const MIN_WORD_CONFIDENCE = 55;
+  const MIN_LINE_CONFIDENCE = 30;
+
   function lineText(line) {
-    const words = (line.words || []).filter((w) => w.text && w.text.trim());
-    if (!words.length) return (line.text || "").trim();
+    if (typeof line.confidence === "number" && line.confidence < MIN_LINE_CONFIDENCE) return "";
+    const all = (line.words || []).filter((w) => w.text && w.text.trim());
+    if (!all.length) return (line.text || "").trim();
+    // 点線（・・・・）は自信が低く出やすいが、材料名とくっついていることがあるので残す（後で取り除く）
+    const keep = (w) => typeof w.confidence !== "number" || w.confidence >= MIN_WORD_CONFIDENCE ||
+      /[・･…‥.ー一－]{2,}/u.test(w.text) ||
+      // 「塩」「酒」「卵」のような1文字の材料名も自信が低めに出るので、極端に低くなければ残す
+      (w.confidence >= 30 && /^[㐀-鿿]$/u.test(w.text.trim()));
+    const words = all.filter(keep);
+    if (!words.length) return "";
     const height = Math.max(1, line.bbox.y1 - line.bbox.y0);
     let out = words[0].text.trim();
     for (let i = 1; i < words.length; i++) {
@@ -237,7 +279,10 @@
     const rows = [];
     for (const p of pieces) {
       const last = rows[rows.length - 1];
-      if (last && Math.abs(mid(last[0].bbox) - mid(p.bbox)) < Math.min(h(last[0].bbox), h(p.bbox)) * 0.5) {
+      // 材料名と分量のような短い切れ端どうしだけをまとめる（作り方の文章や写真の横の文字は混ぜない）
+      const short = (t) => [...t].length <= 20;
+      if (last && last.length < 3 && short(p.text) && last.every((q) => short(q.text)) &&
+          Math.abs(mid(last[0].bbox) - mid(p.bbox)) < Math.min(h(last[0].bbox), h(p.bbox)) * 0.5) {
         last.push(p);
       } else {
         rows.push([p]);
@@ -270,6 +315,7 @@
       const result = RecipeParser.parse(lines);
       state.ingredients = result.ingredients;
       state.seasonings = result.seasonings;
+      state.steps = result.steps;
       // 手入力したレシピ名は上書きしない
       if (result.title && (state.title === "" || state.title === state.autoTitle)) {
         state.title = result.title;
@@ -282,7 +328,7 @@
       } else {
         setStatus(
           "読み取りました（材料" + result.ingredients.length + "件・調味料" + result.seasonings.length +
-          "件）。内容を確認して、必要なら修正してください。"
+          "件・作り方" + result.steps.length + "手順）。内容を確認して、必要なら修正してください。"
         );
       }
     } catch (e) {
@@ -303,6 +349,7 @@
       title: state.title.trim() || "名前未設定のレシピ",
       ingredients: state.ingredients.filter(notBlank).map(({ name, amount }) => ({ name, amount })),
       seasonings: state.seasonings.filter(notBlank).map(({ name, amount }) => ({ name, amount })),
+      steps: state.steps.map((t) => (t || "").trim()).filter(Boolean),
       createdAt: new Date().toISOString(),
     };
     const list = loadSaved();
@@ -330,6 +377,7 @@
     state.autoTitle = "";
     state.ingredients = [];
     state.seasonings = [];
+    state.steps = [];
     state.editingId = null;
     setRaw("");
     setStatus(DEFAULT_STATUS);
@@ -342,6 +390,7 @@
     state.autoTitle = "";
     state.ingredients = recipe.ingredients.map((r) => ({ ...r }));
     state.seasonings = recipe.seasonings.map((r) => ({ ...r }));
+    state.steps = (recipe.steps || []).slice();
     state.editingId = recipe.id;
     setRaw("");
     setStatus("保存したレシピを開きました。修正したら「変更を上書き保存」を押してください。");
@@ -400,6 +449,21 @@
     $("detail-title").textContent = recipe.title;
     renderKV("detail-ingredients", recipe.ingredients);
     renderKV("detail-seasonings", recipe.seasonings);
+    const stepsBox = $("detail-steps");
+    stepsBox.innerHTML = "";
+    const steps = recipe.steps || [];
+    if (!steps.length) {
+      stepsBox.innerHTML = '<div class="kv"><span class="v">なし</span></div>';
+    } else {
+      steps.forEach((t, i) => {
+        const el = document.createElement("div");
+        el.className = "kv step-view";
+        el.innerHTML = '<span class="num"></span><span class="k"></span>';
+        el.querySelector(".num").textContent = (i + 1) + ".";
+        el.querySelector(".k").textContent = t;
+        stepsBox.appendChild(el);
+      });
+    }
     $("detail-status").textContent = "";
     disarmDelete();
     show("detail");
@@ -437,8 +501,19 @@
     })
   );
 
+  $("btn-add-step").addEventListener("click", () => {
+    state.steps.push("");
+    renderSteps();
+    updateButtons();
+    const tas = $("list-steps").querySelectorAll("textarea");
+    if (tas.length) tas[tas.length - 1].focus();
+  });
+  $("btn-copy-steps").addEventListener("click", () =>
+    copyAndTell(RecipeParser.formatSteps(state.steps), "作り方")
+  );
+
   $("btn-copy-all").addEventListener("click", () =>
-    copyAndTell(RecipeParser.formatAll(state.title, state.ingredients, state.seasonings), "レシピ全体")
+    copyAndTell(RecipeParser.formatAll(state.title, state.ingredients, state.seasonings, state.steps), "レシピ全体")
   );
   $("btn-save").addEventListener("click", saveRecipe);
   $("btn-new").addEventListener("click", resetForm);
@@ -453,7 +528,7 @@
 
   $("detail-copy").addEventListener("click", () => {
     const r = currentDetail();
-    if (r) copyAndTell(RecipeParser.formatAll(r.title, r.ingredients, r.seasonings), "レシピ全体");
+    if (r) copyAndTell(RecipeParser.formatAll(r.title, r.ingredients, r.seasonings, r.steps), "レシピ全体");
   });
   $("detail-open").addEventListener("click", () => {
     const r = currentDetail();
