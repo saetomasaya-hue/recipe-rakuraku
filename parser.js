@@ -54,8 +54,33 @@
 
   function isStepsHeading(line) {
     const h = normalizedHeading(line);
-    return ["作り方", "つくり方", "作りかた", "手順", "調理手順", "ポイント", "コツ", "Directions", "Steps"].includes(h) ||
+    return ["作り方", "つくり方", "作りかた", "手順", "調理手順", "Directions", "Steps"].includes(h) ||
       (h.startsWith("作り方") && [...h].length <= 6);
+  }
+
+  // コツ・栄養・関連レシピなど、作り方でも材料でもない欄の見出し
+  function isOtherHeading(line) {
+    const h = normalizedHeading(line);
+    if ([...h].length > 12) return false;
+    return /^(?:ポイント|コツ|調理のコツ|料理のコツ|メモ|MEMO|Memo|ヒント|アドバイス|栄養|栄養成分|栄養価|栄養情報|関連|関連レシピ|おすすめ|人気|特集|よくある質問|Q&A|レビュー|つくれぽ|コメント|保存方法|アレンジ)/u.test(h);
+  }
+
+  // 栄養表示（「塩分 1人分 1.9g」「エネルギー 320kcal」）
+  function isNutrition(text) {
+    return /(?:kcal|キロカロリー|エネルギー|塩分|食塩相当量|たんぱく質|タンパク質|脂質|炭水化物|糖質|食物繊維|カロリー)/u.test(text) ||
+      /[（(][\d０-９]+人分[\s　]*[\d０-９.]+\s*(?:g|kcal|mg)[）)]/u.test(text) ||
+      /^[^。、]{0,4}[（(]?[\d０-９]+人分[\s　]*[\d０-９.]+\s*(?:g|kcal|mg)[）)]?$/u.test(text);
+  }
+
+  // 広告やサイトの案内文（「献立にもう迷わない！」「アプリで保存」など）
+  function isPromo(text) {
+    if (/([^\d０-９])\1{2,}/u.test(text.replace(/[\s　・…ー一.]/gu, ""))) return true; // 「用用用」のような同じ文字の繰り返し
+    return /(?:レシピ|献立|特集|記事|アプリ|会員|ログイン|ダウンロード|フォロー|シェア|クーポン|プレゼント|キャンペーン|広告|PR|もっと見る|詳しくは|チェック|お気に入り|人気の|おすすめの|迷わない|公式|動画で見る|ランキング|新着|保存する|印刷)/u.test(text);
+  }
+
+  // 文の途中で終わっているか（「弱めの」「豚肉を」のように助詞や読点で終わる）
+  function endsMidSentence(text) {
+    return /[のをにがはとでへやも、]$/u.test(text);
   }
 
   function isSeasoningHeading(line) {
@@ -85,19 +110,38 @@
     const steps = [];
     let title = null;
 
+    let anyNumbered = false; // このレシピの作り方に番号が付いているか
+    let lastNumber = 0;
+
+    // 作り方の1行を処理する。手順として受け付けたら true を返す
     const addStep = (text) => {
-      const numbered = STEP_NUMBER.test(text);
+      const m = text.match(STEP_NUMBER);
+      const number = m ? toNumber(m[0]) : null;
       // 先頭の番号と、日本語より前に付いた読み取りの切れ端を取る
       let body = text.replace(STEP_NUMBER, "").replace(/^[^぀-ヿ㐀-鿿]+/u, "").trim();
-      if (!body) return;
+      if (!body) return false;
       body = body.replace(/([぀-ヿ㐀-鿿、。])[\s　]+(?=[぀-ヿ㐀-鿿、。])/gu, "$1");
       const last = steps[steps.length - 1];
-      // 番号がなく、前の手順が「。」で終わっていなければ、折り返しの続きとしてつなげる
-      if (!numbered && last !== undefined && !/[。！!]$/u.test(last)) {
+      const lastOpen = last !== undefined && !/[。！!]$/u.test(last);
+
+      // 前の手順が「弱めの」のように文の途中で切れていれば、番号に見える文字があっても続きとしてつなげる
+      if (last !== undefined && (endsMidSentence(last) || (lastOpen && number === null))) {
         steps[steps.length - 1] = last + body;
-      } else {
-        steps.push(body);
+        return true;
       }
+      // 番号付きの手順：次の番号（または最初の手順）なら新しい手順
+      if (number !== null && (steps.length === 0 || number === lastNumber + 1 || !anyNumbered)) {
+        anyNumbered = true;
+        lastNumber = number;
+        steps.push(body);
+        return true;
+      }
+      // 番号のない文：番号付きの手順が続いていたなら、手順のあとのコツや説明なので入れない
+      if (number === null && !anyNumbered && isStepLike(body)) {
+        steps.push(body);
+        return true;
+      }
+      return false;
     };
 
     for (const raw of lines) {
@@ -107,9 +151,20 @@
       if (isStepsHeading(line)) { mode = "steps"; continue; }
       if (isIngredientHeading(line)) { mode = "ingredient"; continue; }
       if (isSeasoningHeading(line)) { mode = "seasoning"; continue; }
+      if (isOtherHeading(line)) { mode = steps.length ? "done" : "other"; continue; }
+
+      // コツ・栄養・関連レシピなどの欄、作り方が終わったあとは読み飛ばす
+      if (mode === "other" || mode === "done") continue;
+
+      if (isNutrition(line)) { if (steps.length) mode = "done"; continue; }
+      if (mode !== "unknown" && isPromo(line)) { if (steps.length) mode = "done"; continue; }
 
       if (mode === "steps") {
-        if (!isJunk(line)) addStep(line);
+        if (!isJunk(line)) {
+          const accepted = addStep(line);
+          // 番号付きの手順が終わったあとに番号のない文が来たら、作り方はそこまで（コツや説明文）
+          if (!accepted && anyNumbered && !STEP_NUMBER.test(line) && isStepLike(line)) mode = "done";
+        }
         continue;
       }
 
@@ -147,7 +202,15 @@
   // ---- 読み取りの崩れ対策 ----
 
   const CJK = /[぀-ヿ㐀-鿿豈-﫿々〆ヶ]/gu;
-  const STEP_NUMBER = /^(?:[\d０-９]{1,2}|[①-⑳])(?:[.．、)）:：]|\s|　)+/u;
+  // 手順の番号（「1.」「2 」「③」「4中火で…」のように番号のすぐ後に日本語が続く形も）
+  const STEP_NUMBER = /^(?:[\d０-９]{1,2}|[①-⑳])(?:[.．、)）:：\s　]+|(?=[぀-ヿ㐀-鿿]))/u;
+
+  function toNumber(mark) {
+    const s = mark.trim().replace(/[.．、)）:：\s　]/gu, "");
+    const circled = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳".indexOf(s);
+    if (circled >= 0) return circled + 1;
+    return parseInt(s.replace(/[０-９]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)), 10);
+  }
   const UNIT_WORDS = /^(?:g|kg|ml|mL|cc|cm|mm|L|l|tsp|tbsp|cup|oz|lb|g\)|ml\)|個|本|枚|片)$/u;
 
   // 点線（……・・・ーーー）を区切りに、写真などから紛れ込む記号を取り除く
@@ -181,7 +244,7 @@
       return latin > cjk * 2;
     }
     const tokens = text.split(/[\s　]+/u).filter(Boolean);
-    return !tokens.some((t) => /^[\d０-９.\/／]+$/u.test(t) || UNIT_WORDS.test(t)) || cjk === 0 && tokens.length < 2;
+    return !tokens.some((t) => /^(?:大さじ|小さじ)?[\d０-９.\/／]+(?:[A-Za-z]{1,4}|[個本枚片株束玉袋缶合])?$/u.test(t) || UNIT_WORDS.test(t)) || cjk === 0 && tokens.length < 2;
   }
 
   // 作り方の文章らしいか（句点がある、長い文で読点がある、「〜する。」で終わる など）
