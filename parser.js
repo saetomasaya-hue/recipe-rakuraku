@@ -58,6 +58,11 @@
       (h.startsWith("作り方") && [...h].length <= 6);
   }
 
+  function servingsIn(text) {
+    const m = text.replace(/[０-９]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).match(/(\d+)\s*(?:[〜～\-]\s*\d+\s*)?人(?:分|前)/u);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
   // コツ・栄養・関連レシピなど、作り方でも材料でもない欄の見出し
   function isOtherHeading(line) {
     const h = normalizedHeading(line);
@@ -110,6 +115,7 @@
     const steps = [];
     let title = null;
 
+    let servings = null; // 「材料（2人分）」の人数
     let anyNumbered = false; // このレシピの作り方に番号が付いているか
     let lastNumber = 0;
 
@@ -149,9 +155,11 @@
       if (!line) continue;
 
       if (isStepsHeading(line)) { mode = "steps"; continue; }
-      if (isIngredientHeading(line)) { mode = "ingredient"; continue; }
+      if (isIngredientHeading(line)) { mode = "ingredient"; servings = servings || servingsIn(line); continue; }
       if (isSeasoningHeading(line)) { mode = "seasoning"; continue; }
       if (isOtherHeading(line)) { mode = steps.length ? "done" : "other"; continue; }
+
+      if (!servings && /^[（(]?[\d０-９]+[〜～\-]?[\d０-９]*人(?:分|前)[）)]?$/u.test(line)) servings = servingsIn(line);
 
       // コツ・栄養・関連レシピなどの欄、作り方が終わったあとは読み飛ばす
       if (mode === "other" || mode === "done") continue;
@@ -196,7 +204,7 @@
       if (mode === "seasoning" || isSeasoning || groupPrefixed || spoonOnly) seasonings.push(row);
       else ingredients.push(row);
     }
-    return { title, ingredients, seasonings, steps };
+    return { title, ingredients, seasonings, steps, servings };
   }
 
   // ---- 読み取りの崩れ対策 ----

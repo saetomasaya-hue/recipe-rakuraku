@@ -11,10 +11,18 @@
     ingredients: [],
     seasonings: [],
     steps: [],
+    servings: 2,        // このレシピが何人分か
+    servingsKnown: false,
+    scaleSnap: null,    // 人数を変える前の分量（何度変えても誤差がたまらないように）
     editingId: null,
     busy: false,
     detailId: null,
+    detailServings: 2,
   };
+
+  const SHOP_KEY = "shopping-v1";
+  const DEFAULT_SERVINGS = 2;
+  const MAX_SERVINGS = 20;
 
   // ---------- 端末内保存 ----------
   function loadSaved() {
@@ -73,7 +81,7 @@
 
   // ---------- 画面切り替え ----------
   function show(view) {
-    for (const v of ["main", "saved", "detail"]) $("view-" + v).hidden = v !== view;
+    for (const v of ["main", "saved", "detail", "shopping"]) $("view-" + v).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -93,9 +101,10 @@
       const [name, amount] = el.querySelectorAll("input");
       name.value = row.name;
       amount.value = row.amount;
-      name.addEventListener("input", () => { row.name = name.value; updateButtons(); });
-      amount.addEventListener("input", () => { row.amount = amount.value; });
+      name.addEventListener("input", () => { row.name = name.value; state.scaleSnap = null; updateButtons(); });
+      amount.addEventListener("input", () => { row.amount = amount.value; state.scaleSnap = null; });
       el.querySelector(".del").addEventListener("click", () => {
+        state.scaleSnap = null;
         state[kind].splice(i, 1);
         renderList(kind);
         updateButtons();
@@ -147,8 +156,36 @@
     $("pick-label").parentElement.classList.toggle("disabled", state.busy);
   }
 
+  function renderServings() {
+    $("serv-main").textContent = state.servings + "人分";
+    document.querySelector('[data-serv="main"][data-delta="-1"]').disabled = state.servings <= 1;
+    document.querySelector('[data-serv="main"][data-delta="1"]').disabled = state.servings >= MAX_SERVINGS;
+  }
+
+  // 人数を変えて、材料と調味料の分量を計算し直す
+  function changeServings(delta) {
+    const next = Math.min(MAX_SERVINGS, Math.max(1, state.servings + delta));
+    if (next === state.servings) return;
+    if (!state.scaleSnap) {
+      state.scaleSnap = {
+        servings: state.servings,
+        ingredients: state.ingredients.map((r) => ({ name: r.name, amount: r.amount })),
+        seasonings: state.seasonings.map((r) => ({ name: r.name, amount: r.amount })),
+      };
+    }
+    const factor = next / state.scaleSnap.servings;
+    state.ingredients = Amounts.scaleRows(state.scaleSnap.ingredients, factor);
+    state.seasonings = Amounts.scaleRows(state.scaleSnap.seasonings, factor);
+    state.servings = next;
+    state.servingsKnown = true;
+    renderMain();
+  }
+
+  const titleWithServings = (title, n) => (title && title.trim() ? title.trim() + "（" + n + "人分）" : n + "人分");
+
   function renderMain() {
     $("title").value = state.title;
+    renderServings();
     renderList("ingredients");
     renderList("seasonings");
     renderSteps();
@@ -316,6 +353,9 @@
       state.ingredients = result.ingredients;
       state.seasonings = result.seasonings;
       state.steps = result.steps;
+      state.servings = result.servings || DEFAULT_SERVINGS;
+      state.servingsKnown = !!result.servings;
+      state.scaleSnap = null;
       // 手入力したレシピ名は上書きしない
       if (result.title && (state.title === "" || state.title === state.autoTitle)) {
         state.title = result.title;
@@ -328,7 +368,8 @@
       } else {
         setStatus(
           "読み取りました（材料" + result.ingredients.length + "件・調味料" + result.seasonings.length +
-          "件・作り方" + result.steps.length + "手順）。内容を確認して、必要なら修正してください。"
+          "件・作り方" + result.steps.length + "手順）。内容を確認して、必要なら修正してください。" +
+          (result.servings ? "" : "人数が見つからなかったので" + DEFAULT_SERVINGS + "人分としています。違えば人数を直してください（分量も計算し直されます）。")
         );
       }
     } catch (e) {
@@ -350,6 +391,7 @@
       ingredients: state.ingredients.filter(notBlank).map(({ name, amount }) => ({ name, amount })),
       seasonings: state.seasonings.filter(notBlank).map(({ name, amount }) => ({ name, amount })),
       steps: state.steps.map((t) => (t || "").trim()).filter(Boolean),
+      servings: state.servings,
       createdAt: new Date().toISOString(),
     };
     const list = loadSaved();
@@ -378,6 +420,9 @@
     state.ingredients = [];
     state.seasonings = [];
     state.steps = [];
+    state.servings = DEFAULT_SERVINGS;
+    state.servingsKnown = false;
+    state.scaleSnap = null;
     state.editingId = null;
     setRaw("");
     setStatus(DEFAULT_STATUS);
@@ -391,6 +436,9 @@
     state.ingredients = recipe.ingredients.map((r) => ({ ...r }));
     state.seasonings = recipe.seasonings.map((r) => ({ ...r }));
     state.steps = (recipe.steps || []).slice();
+    state.servings = recipe.servings || DEFAULT_SERVINGS;
+    state.servingsKnown = !!recipe.servings;
+    state.scaleSnap = null;
     state.editingId = recipe.id;
     setRaw("");
     setStatus("保存したレシピを開きました。修正したら「変更を上書き保存」を押してください。");
@@ -419,7 +467,7 @@
       b.innerHTML = '<div class="t"></div><div class="s"></div>';
       b.querySelector(".t").textContent = r.title;
       b.querySelector(".s").textContent =
-        "材料 " + r.ingredients.length + "件・調味料 " + r.seasonings.length + "件・" + formatDate(r.createdAt);
+        (r.servings || DEFAULT_SERVINGS) + "人分・材料 " + r.ingredients.length + "件・調味料 " + r.seasonings.length + "件・" + formatDate(r.createdAt);
       b.addEventListener("click", () => showDetail(r.id));
       box.appendChild(b);
     }
@@ -445,10 +493,10 @@
   function showDetail(id) {
     const recipe = loadSaved().find((r) => r.id === id);
     if (!recipe) return;
+    if (state.detailId !== id) state.detailServings = recipe.servings || DEFAULT_SERVINGS;
     state.detailId = id;
     $("detail-title").textContent = recipe.title;
-    renderKV("detail-ingredients", recipe.ingredients);
-    renderKV("detail-seasonings", recipe.seasonings);
+    renderDetailAmounts(recipe);
     const stepsBox = $("detail-steps");
     stepsBox.innerHTML = "";
     const steps = recipe.steps || [];
@@ -470,6 +518,156 @@
   }
 
   const currentDetail = () => loadSaved().find((r) => r.id === state.detailId);
+
+  // 保存したレシピを、選んだ人数の分量で表示する（保存内容は変えない）
+  function scaledRecipe(recipe, servings) {
+    const factor = servings / (recipe.servings || DEFAULT_SERVINGS);
+    return {
+      ingredients: Amounts.scaleRows(recipe.ingredients, factor),
+      seasonings: Amounts.scaleRows(recipe.seasonings, factor),
+    };
+  }
+
+  function renderDetailAmounts(recipe) {
+    const n = state.detailServings;
+    const scaled = scaledRecipe(recipe, n);
+    $("serv-detail").textContent = n + "人分";
+    document.querySelector('[data-serv="detail"][data-delta="-1"]').disabled = n <= 1;
+    document.querySelector('[data-serv="detail"][data-delta="1"]').disabled = n >= MAX_SERVINGS;
+    renderKV("detail-ingredients", scaled.ingredients);
+    renderKV("detail-seasonings", scaled.seasonings);
+  }
+
+  // ---------- 買い物リスト ----------
+  function loadShop() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SHOP_KEY) || "{}");
+      return { selected: s.selected || {}, checked: s.checked || {} };
+    } catch (e) {
+      return { selected: {}, checked: {} };
+    }
+  }
+  function storeShop(shop) {
+    try { localStorage.setItem(SHOP_KEY, JSON.stringify(shop)); } catch (e) { /* 保存できなくても表示は続ける */ }
+  }
+
+  function shoppingItems(shop, recipes) {
+    const ing = [];
+    const sea = [];
+    for (const r of recipes) {
+      const n = shop.selected[r.id];
+      if (!n) continue;
+      const scaled = scaledRecipe(r, n);
+      scaled.ingredients.forEach((x) => ing.push({ ...x, source: r.title }));
+      scaled.seasonings.forEach((x) => sea.push({ ...x, source: r.title }));
+    }
+    return { ingredients: Amounts.combine(ing), seasonings: Amounts.combine(sea) };
+  }
+
+  function renderShopping() {
+    const shop = loadShop();
+    const recipes = loadSaved();
+    // 削除されたレシピの選択は外す
+    for (const id of Object.keys(shop.selected)) if (!recipes.some((r) => r.id === id)) delete shop.selected[id];
+    storeShop(shop);
+
+    const box = $("shop-recipes");
+    box.innerHTML = "";
+    if (!recipes.length) {
+      box.innerHTML = '<div class="empty">保存したレシピがありません。先にレシピを保存してください。</div>';
+    }
+    for (const r of recipes) {
+      const on = !!shop.selected[r.id];
+      const n = shop.selected[r.id] || r.servings || DEFAULT_SERVINGS;
+      const el = document.createElement("div");
+      el.className = "shop-recipe";
+      el.innerHTML =
+        '<label><input type="checkbox"><span class="t"></span></label>' +
+        '<div class="servings"><button class="serv-btn" type="button" aria-label="1人減らす">−</button>' +
+        '<span class="serv-label"></span><button class="serv-btn" type="button" aria-label="1人増やす">＋</button></div>';
+      const cb = el.querySelector("input");
+      cb.checked = on;
+      el.querySelector(".t").textContent = r.title;
+      const stepper = el.querySelector(".servings");
+      stepper.hidden = !on;
+      el.querySelector(".serv-label").textContent = n + "人分";
+      const [minus, plus] = el.querySelectorAll(".serv-btn");
+      minus.disabled = n <= 1;
+      plus.disabled = n >= MAX_SERVINGS;
+      cb.addEventListener("change", () => {
+        const s = loadShop();
+        if (cb.checked) s.selected[r.id] = r.servings || DEFAULT_SERVINGS;
+        else delete s.selected[r.id];
+        storeShop(s);
+        renderShopping();
+      });
+      const bump = (d) => {
+        const s = loadShop();
+        s.selected[r.id] = Math.min(MAX_SERVINGS, Math.max(1, (s.selected[r.id] || n) + d));
+        storeShop(s);
+        renderShopping();
+      };
+      minus.addEventListener("click", () => bump(-1));
+      plus.addEventListener("click", () => bump(1));
+      box.appendChild(el);
+    }
+
+    const items = shoppingItems(shop, recipes);
+    renderShopList("shop-ingredients", items.ingredients, shop);
+    renderShopList("shop-seasonings", items.seasonings, shop);
+    const any = items.ingredients.length + items.seasonings.length > 0;
+    $("shop-copy").disabled = !any;
+    $("shop-uncheck").disabled = !Object.keys(shop.checked).length;
+  }
+
+  function renderShopList(boxId, items, shop) {
+    const box = $(boxId);
+    box.innerHTML = "";
+    if (!items.length) {
+      box.innerHTML = '<div class="kv"><span class="v">' +
+        (Object.keys(shop.selected).length ? "なし" : "上でレシピを選ぶと、ここに表示されます") + "</span></div>";
+      return;
+    }
+    for (const it of items) {
+      const key = boxId + ":" + Amounts.itemKey(it.name);
+      const el = document.createElement("label");
+      el.className = "shop-item" + (shop.checked[key] ? " done" : "");
+      el.innerHTML = '<input type="checkbox"><span class="k"><span class="n"></span><span class="src"></span></span><span class="v"></span>';
+      const cb = el.querySelector("input");
+      cb.checked = !!shop.checked[key];
+      el.querySelector(".n").textContent = it.name;
+      el.querySelector(".src").textContent = it.sources.length > 1 ? it.sources.join("・") : "";
+      el.querySelector(".v").textContent = it.amount;
+      cb.addEventListener("change", () => {
+        const s = loadShop();
+        if (cb.checked) s.checked[key] = true;
+        else delete s.checked[key];
+        storeShop(s);
+        el.classList.toggle("done", cb.checked);
+        $("shop-uncheck").disabled = !Object.keys(s.checked).length;
+      });
+      box.appendChild(el);
+    }
+  }
+
+  function shoppingText() {
+    const shop = loadShop();
+    const items = shoppingItems(shop, loadSaved());
+    const lines = (boxId, list) => list
+      .filter((it) => !shop.checked[boxId + ":" + Amounts.itemKey(it.name)])
+      .map((it) => "・" + it.name + (it.amount ? "　" + it.amount : ""));
+    const parts = [];
+    const a = lines("shop-ingredients", items.ingredients);
+    const b = lines("shop-seasonings", items.seasonings);
+    if (a.length) parts.push("【買うもの】\n" + a.join("\n"));
+    if (b.length) parts.push("【調味料（家にあるか確認）】\n" + b.join("\n"));
+    return parts.join("\n\n");
+  }
+
+  function openShopping() {
+    renderShopping();
+    show("shopping");
+  }
 
   // ---------- イベント ----------
   $("photo").addEventListener("change", (e) => {
@@ -513,8 +711,35 @@
   );
 
   $("btn-copy-all").addEventListener("click", () =>
-    copyAndTell(RecipeParser.formatAll(state.title, state.ingredients, state.seasonings, state.steps), "レシピ全体")
+    copyAndTell(RecipeParser.formatAll(titleWithServings(state.title, state.servings), state.ingredients, state.seasonings, state.steps), "レシピ全体")
   );
+
+  // 人数の − ＋
+  document.querySelectorAll("[data-serv]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const delta = parseInt(b.dataset.delta, 10);
+      if (b.dataset.serv === "main") {
+        changeServings(delta);
+      } else {
+        state.detailServings = Math.min(MAX_SERVINGS, Math.max(1, state.detailServings + delta));
+        const r = currentDetail();
+        if (r) renderDetailAmounts(r);
+      }
+    })
+  );
+
+  document.querySelectorAll("[data-open-shopping]").forEach((b) => b.addEventListener("click", openShopping));
+  $("shop-copy").addEventListener("click", () => {
+    const text = shoppingText();
+    if (text) copyAndTell(text, "買い物リスト");
+    else toast("すべて買い終わっています");
+  });
+  $("shop-uncheck").addEventListener("click", () => {
+    const s = loadShop();
+    s.checked = {};
+    storeShop(s);
+    renderShopping();
+  });
   $("btn-save").addEventListener("click", saveRecipe);
   $("btn-new").addEventListener("click", resetForm);
   $("btn-show-saved").addEventListener("click", () => { renderSaved(); show("saved"); });
@@ -528,7 +753,9 @@
 
   $("detail-copy").addEventListener("click", () => {
     const r = currentDetail();
-    if (r) copyAndTell(RecipeParser.formatAll(r.title, r.ingredients, r.seasonings, r.steps), "レシピ全体");
+    if (!r) return;
+    const scaled = scaledRecipe(r, state.detailServings);
+    copyAndTell(RecipeParser.formatAll(titleWithServings(r.title, state.detailServings), scaled.ingredients, scaled.seasonings, r.steps), "レシピ全体");
   });
   $("detail-open").addEventListener("click", () => {
     const r = currentDetail();

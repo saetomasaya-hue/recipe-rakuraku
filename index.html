@@ -39,6 +39,12 @@
       <input id="title" class="field" type="text" placeholder="例：豚肉とピーマンの甘辛炒め">
     </section>
 
+    <h2 class="group-title">人数</h2>
+    <section class="group">
+      <div class="servings"><button class="serv-btn" type="button" data-serv="main" data-delta="-1" aria-label="1人減らす">−</button><span class="serv-label" id="serv-main">2人分</span><button class="serv-btn" type="button" data-serv="main" data-delta="1" aria-label="1人増やす">＋</button></div>
+    </section>
+    <p class="footnote">人数を変えると、材料と調味料の分量を計算し直します。</p>
+
     <h2 class="group-title">材料</h2>
     <section class="group">
       <div id="list-ingredients"></div>
@@ -69,6 +75,7 @@
     <section class="group">
       <button id="btn-save" class="row-btn" type="button">🔖 このレシピを保存</button>
       <button id="btn-show-saved" class="row-btn" type="button">保存したレシピを見る</button>
+      <button class="row-btn" type="button" data-open-shopping>🛒 買い物リストを作る</button>
     </section>
 
     <section id="raw-section" class="group" hidden>
@@ -86,7 +93,7 @@
     <header class="bar">
       <button class="bar-btn back" type="button" data-back="main">‹ 戻る</button>
       <h1>保存したレシピ</h1>
-      <span class="bar-btn"></span>
+      <button class="bar-btn" type="button" data-open-shopping>買い物</button>
     </header>
     <section class="group" id="saved-list"></section>
   </main>
@@ -98,6 +105,10 @@
       <h1 id="detail-title"></h1>
       <span class="bar-btn"></span>
     </header>
+    <h2 class="group-title">人数</h2>
+    <section class="group">
+      <div class="servings"><button class="serv-btn" type="button" data-serv="detail" data-delta="-1" aria-label="1人減らす">−</button><span class="serv-label" id="serv-detail">2人分</span><button class="serv-btn" type="button" data-serv="detail" data-delta="1" aria-label="1人増やす">＋</button></div>
+    </section>
     <h2 class="group-title">材料</h2>
     <section class="group" id="detail-ingredients"></section>
     <h2 class="group-title">調味料</h2>
@@ -112,10 +123,34 @@
     <p id="detail-status" class="footnote"></p>
   </main>
 
+  <!-- 買い物リスト -->
+  <main id="view-shopping" class="view" hidden>
+    <header class="bar">
+      <button class="bar-btn back" type="button" data-back="main">‹ 戻る</button>
+      <h1>買い物リスト</h1>
+      <span class="bar-btn"></span>
+    </header>
+    <h2 class="group-title">作るレシピを選ぶ</h2>
+    <section class="group" id="shop-recipes"></section>
+    <p class="footnote">選んだレシピの材料をまとめ、同じ材料は分量を合計します。人数はレシピごとに変えられます。</p>
+
+    <h2 class="group-title">買うもの</h2>
+    <section class="group" id="shop-ingredients"></section>
+    <h2 class="group-title">調味料（家にあるか確認）</h2>
+    <section class="group" id="shop-seasonings"></section>
+    <p class="footnote">買ったものはタップしてチェックできます。</p>
+
+    <section class="group">
+      <button id="shop-copy" class="row-btn" type="button">⧉ まだ買っていないものをコピー</button>
+      <button id="shop-uncheck" class="row-btn" type="button">チェックをすべて外す</button>
+    </section>
+  </main>
+
   <div id="toast" class="toast" hidden></div>
 
   <script src="vendor/tesseract/tesseract.min.js"></script>
   <script src="parser.js"></script>
+  <script src="amounts.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
