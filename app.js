@@ -81,7 +81,7 @@
 
   // ---------- 画面切り替え ----------
   function show(view) {
-    for (const v of ["main", "saved", "detail", "shopping"]) $("view-" + v).hidden = v !== view;
+    for (const v of ["main", "saved", "detail", "shopping", "cook"]) $("view-" + v).hidden = v !== view;
     window.scrollTo(0, 0);
   }
 
@@ -152,6 +152,7 @@
     document.querySelector('[data-copy="ingredients"]').disabled = state.ingredients.length === 0;
     document.querySelector('[data-copy="seasonings"]').disabled = state.seasonings.length === 0;
     $("btn-copy-steps").disabled = state.steps.length === 0;
+    $("btn-cook").disabled = !state.steps.some((t) => (t || "").trim());
     $("btn-new").disabled = state.busy;
     $("pick-label").parentElement.classList.toggle("disabled", state.busy);
   }
@@ -500,6 +501,7 @@
     const stepsBox = $("detail-steps");
     stepsBox.innerHTML = "";
     const steps = recipe.steps || [];
+    $("detail-cook").disabled = !steps.length;
     if (!steps.length) {
       stepsBox.innerHTML = '<div class="kv"><span class="v">なし</span></div>';
     } else {
@@ -783,6 +785,25 @@
     if (state.editingId === r.id) { state.editingId = null; updateButtons(); }
     renderSaved();
     show("saved");
+  });
+
+  // ---------- 料理モード ----------
+  CookMode.setup();
+  $("btn-cook").addEventListener("click", () => {
+    CookMode.open(
+      { title: state.title, servings: state.servings, ingredients: state.ingredients, seasonings: state.seasonings, steps: state.steps },
+      { from: () => { show("main"); } }
+    );
+  });
+  $("detail-cook").addEventListener("click", () => {
+    const r = currentDetail();
+    if (!r) return;
+    const scaled = scaledRecipe(r, state.detailServings);
+    const id = r.id;
+    CookMode.open(
+      { title: r.title, servings: state.detailServings, ingredients: scaled.ingredients, seasonings: scaled.seasonings, steps: r.steps },
+      { from: () => { showDetail(id); } }
+    );
   });
 
   renderMain();

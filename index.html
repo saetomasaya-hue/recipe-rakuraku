@@ -63,6 +63,7 @@
       <div id="list-steps"></div>
       <button id="btn-add-step" class="row-btn" type="button">＋ 手順を追加</button>
       <button id="btn-copy-steps" class="row-btn" type="button">⧉ 作り方をコピー</button>
+      <button id="btn-cook" class="row-btn strong" type="button">🍳 料理モードで作る</button>
     </section>
     <p class="footnote">名前や分量はタップして修正できます。✕で削除できます。</p>
 
@@ -105,6 +106,9 @@
       <h1 id="detail-title"></h1>
       <span class="bar-btn"></span>
     </header>
+    <section class="group">
+      <button id="detail-cook" class="row-btn strong" type="button">🍳 料理モードで作る</button>
+    </section>
     <h2 class="group-title">人数</h2>
     <section class="group">
       <div class="servings"><button class="serv-btn" type="button" data-serv="detail" data-delta="-1" aria-label="1人減らす">−</button><span class="serv-label" id="serv-detail">2人分</span><button class="serv-btn" type="button" data-serv="detail" data-delta="1" aria-label="1人増やす">＋</button></div>
@@ -146,11 +150,42 @@
     </section>
   </main>
 
+  <!-- 料理モード -->
+  <main id="view-cook" class="view cook" hidden>
+    <header class="cook-bar">
+      <button id="cook-close" class="cook-bar-btn" type="button">✕ 終了</button>
+      <div class="cook-heading"><div id="cook-title" class="cook-title"></div><div id="cook-progress" class="cook-progress"></div></div>
+      <button id="cook-size" class="cook-bar-btn" type="button">文字 中</button>
+    </header>
+    <div id="cook-timers" class="cook-timers" hidden></div>
+    <div id="cook-body" class="cook-body"></div>
+    <div id="cook-actions" class="cook-actions"></div>
+    <div id="cook-manual" class="cook-manual" hidden>
+      <button type="button" data-manual="1">1分</button><button type="button" data-manual="3">3分</button><button type="button" data-manual="5">5分</button><button type="button" data-manual="10">10分</button><button type="button" data-manual="15">15分</button><button type="button" data-manual="20">20分</button><button type="button" data-manual="30">30分</button>
+    </div>
+    <footer class="cook-foot">
+      <div id="cook-dots" class="cook-dots"></div>
+      <div class="cook-nav">
+        <button id="cook-prev" class="cook-nav-btn" type="button">‹ 前へ</button>
+        <button id="cook-ing-btn" class="cook-nav-btn mid" type="button">材料</button>
+        <button id="cook-next" class="cook-nav-btn primary" type="button">次へ ›</button>
+      </div>
+      <p id="cook-wake" class="cook-wake"></p>
+    </footer>
+    <div id="cook-sheet" class="cook-sheet" hidden>
+      <div class="cook-sheet-panel">
+        <div class="cook-sheet-head"><span>材料・調味料</span><button id="cook-sheet-close" class="cook-bar-btn" type="button">閉じる</button></div>
+        <div id="cook-sheet-body" class="cook-sheet-body"></div>
+      </div>
+    </div>
+  </main>
+
   <div id="toast" class="toast" hidden></div>
 
   <script src="vendor/tesseract/tesseract.min.js"></script>
   <script src="parser.js"></script>
   <script src="amounts.js"></script>
+  <script src="cook.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
