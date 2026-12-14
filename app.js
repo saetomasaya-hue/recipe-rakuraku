@@ -338,6 +338,17 @@
     setStatus("");
 
     try {
+      // APIキーが設定されていれば、AI（Claude）に画像ごと読ませる
+      if (window.RecipeAI && RecipeAI.hasKey()) {
+        const result = await RecipeAI.read(file, (label, p) => {
+          $("progress-text").textContent = label;
+          $("progress-bar").style.width = Math.round(p * 100) + "%";
+        });
+        setRaw("");
+        applyResult(result, "AIで読み取りました");
+        return;
+      }
+
       const canvas = await prepareImage(file);
       const worker = await getWorker();
       const { data } = await worker.recognize(canvas, {}, { blocks: true, text: true });
@@ -350,7 +361,19 @@
       }
 
       setRaw(lines.join("\n"));
-      const result = RecipeParser.parse(lines);
+      applyResult(RecipeParser.parse(lines), "読み取りました");
+    } catch (e) {
+      console.error(e);
+      setStatus("読み取りに失敗しました：" + (e && e.message ? e.message : e));
+    } finally {
+      state.busy = false;
+      $("progress").hidden = true;
+      updateButtons();
+    }
+  }
+
+  // 読み取り結果（AIでも端末内の読み取りでも同じ形）を画面に反映する
+  function applyResult(result, doneLabel) {
       state.ingredients = result.ingredients;
       state.seasonings = result.seasonings;
       state.steps = result.steps;
@@ -365,22 +388,26 @@
       renderMain();
 
       if (!result.ingredients.length && !result.seasonings.length) {
-        setStatus("文字は読み取れましたが、材料を見つけられませんでした。下の「元の文章」を見ながら手で追加してください。");
+        setStatus("文字は読み取れましたが、材料を見つけられませんでした。" +
+          ($("raw-section").hidden ? "手で追加してください。" : "下の「元の文章」を見ながら手で追加してください。"));
       } else {
         setStatus(
-          "読み取りました（材料" + result.ingredients.length + "件・調味料" + result.seasonings.length +
+          doneLabel + "（材料" + result.ingredients.length + "件・調味料" + result.seasonings.length +
           "件・作り方" + result.steps.length + "手順）。内容を確認して、必要なら修正してください。" +
           (result.servings ? "" : "人数が見つからなかったので" + DEFAULT_SERVINGS + "人分としています。違えば人数を直してください（分量も計算し直されます）。")
         );
       }
-    } catch (e) {
-      console.error(e);
-      setStatus("読み取りに失敗しました：" + (e && e.message ? e.message : e));
-    } finally {
-      state.busy = false;
-      $("progress").hidden = true;
-      updateButtons();
-    }
+  }
+
+  // ---------- AI読み取りの設定（APIキー） ----------
+  function renderAiSettings() {
+    const has = window.RecipeAI && RecipeAI.hasKey();
+    $("ai-state").textContent = has
+      ? "AI読み取り：オン（キー設定済み）"
+      : "AI読み取り：オフ（この端末内の文字認識で読み取ります）";
+    $("api-key").value = "";
+    $("api-key").placeholder = has ? "設定済み（変えるときだけ貼り付け）" : "sk-ant-…";
+    $("btn-key-clear").hidden = !has;
   }
 
   // ---------- 保存・新規・開く ----------
@@ -672,6 +699,19 @@
   }
 
   // ---------- イベント ----------
+  $("btn-key-save").addEventListener("click", () => {
+    const v = $("api-key").value.trim();
+    if (!v) { toast("キーを貼り付けてください"); return; }
+    RecipeAI.setKey(v);
+    renderAiSettings();
+    toast("APIキーを保存しました");
+  });
+  $("btn-key-clear").addEventListener("click", () => {
+    RecipeAI.setKey("");
+    renderAiSettings();
+    toast("APIキーを削除しました");
+  });
+
   $("photo").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = ""; // 同じ写真をもう一度選べるように
@@ -807,4 +847,5 @@
   });
 
   renderMain();
+  renderAiSettings();
 })();

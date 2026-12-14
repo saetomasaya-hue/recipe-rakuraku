@@ -32,6 +32,16 @@
         <div id="progress-text" class="note">準備中…</div>
       </div>
       <p id="status" class="note">スクショを選ぶと、文字を読み取って材料・調味料・作り方に整理します。</p>
+      <details class="ai-settings">
+        <summary id="ai-state">AI読み取り：オフ</summary>
+        <div class="ai-body">
+          <p class="note">AnthropicのAPIキーを入れると、スクショをAI（Claude）に読ませて整理します。キーはこの端末のブラウザ内にだけ保存されます。キーがなければ、これまでどおり端末内で読み取ります。</p>
+          <input id="api-key" class="field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+          <button id="btn-key-save" class="row-btn" type="button">キーを保存</button>
+          <button id="btn-key-clear" class="row-btn danger" type="button" hidden>キーを削除（AI読み取りをやめる）</button>
+          <p class="note">キーは <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Claude Console</a> で作れます。1回の読み取りで数円ほどかかります。</p>
+        </div>
+      </details>
     </section>
 
     <h2 class="group-title">レシピ名</h2>
@@ -86,7 +96,7 @@
       </details>
     </section>
 
-    <p class="footnote">読み取りはこの端末の中で行われ、画像はどこにも送信されません（初回のみ読み取り用データを取得します）。保存したレシピもこの端末のブラウザ内にだけ残ります。</p>
+    <p class="footnote">AI読み取りがオンのときは、選んだ画像をAnthropic（Claude）に送って読み取ります。オフのときは読み取りはこの端末の中で行われ、画像はどこにも送信されません。保存したレシピはこの端末のブラウザ内にだけ残ります。</p>
   </main>
 
   <!-- 保存したレシピ一覧 -->
@@ -184,6 +194,7 @@
 
   <script src="vendor/tesseract/tesseract.min.js"></script>
   <script src="parser.js"></script>
+  <script src="ai.js"></script>
   <script src="amounts.js"></script>
   <script src="cook.js"></script>
   <script src="app.js"></script>

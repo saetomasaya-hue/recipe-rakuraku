@@ -315,3 +315,8 @@ body.cooking { overflow: hidden; }
 .cook-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; font-weight: 700; font-size: 17px; }
 .cook-sheet-body { overflow-y: auto; }
 .cook-sheet-body .cook-sub:first-child { margin-top: 4px; }
+.ai-settings { border-top: 0.5px solid var(--line); }
+.ai-settings summary { font-size: 14px; }
+.ai-settings .note { padding-top: 0; }
+.ai-settings .field { border-top: 0.5px solid var(--line); border-bottom: 0.5px solid var(--line); font-size: 16px; }
+.ai-settings a { color: var(--accent); }
